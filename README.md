@@ -11,6 +11,10 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.13.1 - November 23rd 2026
+### Fixes
+- The Wordle server connection now reconnects after a failed connection attempt. A short network drop on November 22nd left GLaDOS disconnected for good, so "is playing" images stopped updating and finished games weren't counted until a restart
+
 ## Release 3.13.0 - November 21st 2026
 ### Changes
 - The board image on a player's "is playing" message now updates after every completed guess, the same way it does when they finish. Edits run in order per player, quick consecutive guesses are combined into one update, and a failed render keeps the previous image

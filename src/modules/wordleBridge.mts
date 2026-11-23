@@ -110,6 +110,20 @@ async function recordGameFinished(discordId: string, guesses: number, finished: 
     await setGlobalField(globalFields.Wordle.GamesTracked, before + 1);
 }
 
+let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+
+// Both "close" and "error" land here. Node 20's experimental WebSocket can fire only "error" (no "close") when a
+// connection attempt fails, e.g. after a network drop - so relying on "close" alone left the bridge dead for good
+function scheduleReconnect(ws?: WebSocket) {
+    if (ws && socket !== ws) return; // stale socket from an earlier attempt
+    socket = undefined;
+    if (reconnectTimer) return;
+    reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined;
+        connect();
+    }, RECONNECT_DELAY_MS);
+}
+
 function connect() {
     const url = env.WORDLE_WS_URL;
     const token = env.WORDLE_WS_TOKEN;
@@ -118,23 +132,32 @@ function connect() {
         return;
     }
 
-    socket = new WebSocket(url);
+    let ws: WebSocket;
+    try {
+        ws = new WebSocket(url);
+    } catch (error) {
+        void logs.logError("creating wordle bridge socket", toError(error));
+        scheduleReconnect();
+        return;
+    }
+    socket = ws;
 
-    socket.addEventListener("open", () => {
+    ws.addEventListener("open", () => {
         void logs.logMessage("🪢 Connected to Wordle server.");
         send({id: "", type: "auth", payload: {token}});
     });
 
-    socket.addEventListener("message", (event) => {
+    ws.addEventListener("message", (event) => {
         void handleMessage(String(event.data));
     });
 
-    socket.addEventListener("close", () => {
-        socket = undefined;
-        setTimeout(connect, RECONNECT_DELAY_MS);
+    ws.addEventListener("close", () => {
+        scheduleReconnect(ws);
     });
 
-    socket.addEventListener("error", async (event) => {
+    ws.addEventListener("error", async (event) => {
+        scheduleReconnect(ws);
+        try { ws.close(); } catch { /* already closed */ }
         await logs.logError("wordle bridge socket", toError((event as any).error ?? new Error("Unknown socket error")));
     });
 }
