@@ -17,6 +17,19 @@ const PLAYER_IMAGE_NAME = "wordle-player.png";
 type PlayStatusEntry = { message: Promise<Message | null>; finished: boolean };
 const activeGames = new Map<string, PlayStatusEntry>();
 
+// Per-player edit chain: a slow per-move edit can never land after (and overwrite) the "was playing" edit
+const editChains = new Map<string, Promise<void>>();
+// Players with a per-move edit already waiting in their chain - it renders the latest board anyway, so more moves just ride along
+const progressQueued = new Set<string>();
+
+function enqueueEdit(discordId: string, job: () => Promise<void>): Promise<void> {
+    const run = (editChains.get(discordId) ?? Promise.resolve()).then(job).catch(async (error: unknown) => {
+        await logs.logError("editing wordle play status", toError(error));
+    });
+    editChains.set(discordId, run);
+    return run;
+}
+
 // No `flags` field, unlike MessageCreateOptions/MessageEditOptions - so this satisfies both .send() and .edit()
 type PlayStatusPayload = {
     content: string;
@@ -80,6 +93,30 @@ function announceStarted(discordId: string) {
     activeGames.set(discordId, {message, finished: false});
 }
 
+// After every completed row: refreshes the board image on today's "is playing" message. Only ever edits -
+// a game started without /wordle play (or before a restart) has no message, and finishing posts one anyway
+function announceProgress(discordId: string) {
+    const entry = activeGames.get(discordId);
+    if (!entry || entry.finished || progressQueued.has(discordId)) return;
+
+    progressQueued.add(discordId);
+    return enqueueEdit(discordId, async () => {
+        progressQueued.delete(discordId);
+        const current = activeGames.get(discordId);
+        if (!current || current.finished) return;
+
+        const existing = await current.message;
+        if (!existing) return;
+
+        const member = await getMember(discordId);
+        const image = await imageFor(discordId, member);
+        // A failed render keeps the previous image rather than stripping it; finishing while rendering skips straight to "was playing"
+        if (!image || activeGames.get(discordId)?.finished) return;
+
+        await existing.edit({...buildPayload(discordId, member, "is", image), attachments: []});
+    });
+}
+
 async function announceFinished(discordId: string) {
     const entry = activeGames.get(discordId);
     if (entry?.finished) return;
@@ -88,7 +125,7 @@ async function announceFinished(discordId: string) {
     // Kept in the map (not deleted) so neither a new "is playing" nor another "was playing" goes out today
     activeGames.set(discordId, {message, finished: true});
 
-    try {
+    await enqueueEdit(discordId, async () => {
         const member = await getMember(discordId);
         const image = await imageFor(discordId, member);
         const payload = buildPayload(discordId, member, "was", image);
@@ -100,14 +137,14 @@ async function announceFinished(discordId: string) {
         }
 
         await sendToArcade(payload);
-    } catch (error) {
-        await logs.logError("announcing wordle game finished", toError(error));
-    }
+    });
 }
 
 // Reset at the Wordle day boundary, so each player can get a new play status message for the new day
 function clearActiveGames() {
     activeGames.clear();
+    editChains.clear();
+    progressQueued.clear();
 }
 
-export default {announceStarted, announceFinished, clearActiveGames};
+export default {announceStarted, announceProgress, announceFinished, clearActiveGames};

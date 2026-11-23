@@ -54,6 +54,11 @@ async function handleMessage(raw: string) {
             send({id: envelope.id, type: "ack", payload: {}});
             await wordlePlayStatus.announceFinished(discordId);
         } break;
+
+        // A newly completed row, fire-and-forget from the server (no ack) - refreshes the "is playing" board image
+        case "player_moved": {
+            void wordlePlayStatus.announceProgress(envelope.payload.discordId);
+        } break;
     }
 }
 

@@ -11,6 +11,10 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.13.0 - November 21st 2026
+### Changes
+- The board image on a player's "is playing" message now updates after every completed guess, the same way it does when they finish. Edits run in order per player, quick consecutive guesses are combined into one update, and a failed render keeps the previous image
+
 ## Release 3.12.4 - November 19th 2026
 ### Fixes
 - The daily Wordle reminder's "Yesterday's results" list now comes from the Wordle server, the same records the results image is drawn from. Players who had already played today before the reminder went out were missing from it, and the day boundary now matches the Wordle day (UTC)
