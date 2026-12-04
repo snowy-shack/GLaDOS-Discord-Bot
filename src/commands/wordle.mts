@@ -65,6 +65,8 @@ export function init() {
 
 export type wordleKeys = keyof typeof userFields.Wordle;
 
+const RECENT_SOLVES = 30;
+
 export function getWordleStats(userID: string) {
     const solves: Record<number, number> = {
         1: getUserField(userID, userFields.Wordle.Solves1) ?? 0,
@@ -90,14 +92,23 @@ export function getWordleStats(userID: string) {
     const daysTracked = firstPlayed ? daysSince(firstPlayed) : 0;
     const participation = daysTracked > 0 ? ((totalGames / daysTracked) * 100).toFixed(1) : "0";
 
-    return {solves, streak, lastScore, firstPlayed, totalGames, average, participation};
+    // Average over the most recent solves only (losses excluded, like the all-time average). Tracked since 3.14.0,
+    // so players start with fewer than RECENT_SOLVES and the count is shown alongside
+    const scores: number[] = getUserField(userID, userFields.Wordle.Scores) ?? [];
+    const recentSolves = scores.filter(score => score > 0).slice(-RECENT_SOLVES);
+    const recentAverage = recentSolves.length > 0
+        ? (recentSolves.reduce((acc, score) => acc + score, 0) / recentSolves.length).toFixed(2)
+        : undefined;
+
+    return {solves, streak, lastScore, firstPlayed, totalGames, average, participation, recentAverage, recentCount: recentSolves.length};
 }
 
 function buildStatsBody(userID: string, pronouns: readonly [unknown, string, string]) {
-    const {solves, streak, lastScore, totalGames, average, participation} = getWordleStats(userID);
+    const {solves, streak, lastScore, totalGames, average, participation, recentAverage, recentCount} = getWordleStats(userID);
 
     return `${pronouns[0]} played **${totalGames} games** (**${participation}% participation**), with a streak of **${streak} days**.`
         + `\n### ${pronouns[1]} average score is **${average}**.`
+        + (recentAverage ? `\n${recentCount === 1 ? `${pronouns[1]} last solve` : `${pronouns[1]} last ${recentCount} solves`} average **${recentAverage}**.` : "")
         + `\nBelow is ${pronouns[2]} solve graph.`
         + '\n' + renderBarGraph(solves, lastScore)
         + `\n-# This information may not be entirely accurate.`;

@@ -87,6 +87,7 @@ async function recordGameFinished(discordId: string, guesses: number, finished: 
     const solves = data[field] ?? 0;
     await setUserField(discordId, field, solves + 1);
     await setUserField(discordId, userFields.Wordle.LastScore, finished ? guesses : 0);
+    await setUserField(discordId, userFields.Wordle.Scores, [...(data[userFields.Wordle.Scores] ?? []), finished ? guesses : 0]);
 
     const previousStreak = data[userFields.Wordle.Streak] ?? 0;
     const lastPlayed = data[userFields.Wordle.LastPlayed];

@@ -50,6 +50,7 @@ export const userFields = {
         Solves5:      "wordle.solves_5",
         Solves6:      "wordle.solves_6",
         SolvesX:      "wordle.solves_X",
+        Scores:       "wordle.scores", // Every tracked game in order, oldest first: 1-6 guesses, 0 for a loss
     }
 } as const;
 

@@ -11,6 +11,11 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.14.0 - December 4th 2026
+### Changes
+- GLaDOS now keeps the score of every Wordle game in order, not just the totals per score
+- `/wordle stats` shows the average of your last 30 solves below your all-time average. Losses aren't counted, the same as the all-time average. Tracking starts with this release, so until you have 30 new solves it shows how many it's based on
+
 ## Release 3.13.2 - December 4th 2026
 ### Fixes
 - GLaDOS no longer floods the logs when the Wordle server can't be reached. A failed connection attempt made the error handler call itself until it crashed, logging (and pinging Developer for) thousands of errors per second during the network outage on December 4th
