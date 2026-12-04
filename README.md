@@ -11,6 +11,11 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.13.2 - December 4th 2026
+### Fixes
+- GLaDOS no longer floods the logs when the Wordle server can't be reached. A failed connection attempt made the error handler call itself until it crashed, logging (and pinging Developer for) thousands of errors per second during the network outage on December 4th
+- While the Wordle server is unreachable, retries now slow down from every 3 seconds to once a minute. Only the first failure is logged, and a message is posted once the connection is back
+
 ## Release 3.13.1 - November 23rd 2026
 ### Fixes
 - The Wordle server connection now reconnects after a failed connection attempt. A short network drop on November 22nd left GLaDOS disconnected for good, so "is playing" images stopped updating and finished games weren't counted until a restart

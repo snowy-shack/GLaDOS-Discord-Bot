@@ -18,6 +18,7 @@ import wordlePlayStatus from "#src/modules/wordlePlayStatus.mts";
 type Envelope = { id: string, type: string, payload: any };
 
 const RECONNECT_DELAY_MS = 3000;
+const MAX_RECONNECT_DELAY_MS = 60000;
 let socket: WebSocket | undefined;
 
 function send(envelope: Envelope) {
@@ -111,17 +112,26 @@ async function recordGameFinished(discordId: string, guesses: number, finished: 
 }
 
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+let failedAttempts = 0;
 
 // Both "close" and "error" land here. Node 20's experimental WebSocket can fire only "error" (no "close") when a
-// connection attempt fails, e.g. after a network drop - so relying on "close" alone left the bridge dead for good
+// connection attempt fails, e.g. after a network drop - so relying on "close" alone left the bridge dead for good.
+// Retries back off from 3s up to 1 minute while the server stays unreachable
 function scheduleReconnect(ws?: WebSocket) {
     if (ws && socket !== ws) return; // stale socket from an earlier attempt
     socket = undefined;
     if (reconnectTimer) return;
+    const delay = Math.min(RECONNECT_DELAY_MS * 2 ** Math.min(failedAttempts, 5), MAX_RECONNECT_DELAY_MS);
     reconnectTimer = setTimeout(() => {
         reconnectTimer = undefined;
         connect();
-    }, RECONNECT_DELAY_MS);
+    }, delay);
+}
+
+// Only the first failure of an outage is logged (it pings Developer); the rest stay quiet until the bridge reconnects
+function reportFailure(error: Error) {
+    failedAttempts++;
+    if (failedAttempts === 1) void logs.logError("wordle bridge socket", error);
 }
 
 function connect() {
@@ -136,14 +146,18 @@ function connect() {
     try {
         ws = new WebSocket(url);
     } catch (error) {
-        void logs.logError("creating wordle bridge socket", toError(error));
+        reportFailure(toError(error));
         scheduleReconnect();
         return;
     }
     socket = ws;
 
     ws.addEventListener("open", () => {
-        void logs.logMessage("🪢 Connected to Wordle server.");
+        const retries = failedAttempts;
+        failedAttempts = 0;
+        void logs.logMessage(retries > 0
+            ? `🪢 Reconnected to Wordle server after ${retries} failed attempt${retries === 1 ? "" : "s"}.`
+            : "🪢 Connected to Wordle server.");
         send({id: "", type: "auth", payload: {token}});
     });
 
@@ -151,15 +165,26 @@ function connect() {
         void handleMessage(String(event.data));
     });
 
-    ws.addEventListener("close", () => {
-        scheduleReconnect(ws);
-    });
+    // Calling close() on a socket that is still connecting makes Node's WebSocket fire "error" again synchronously,
+    // which used to re-enter the error handler until the stack overflowed (queueing thousands of error logs).
+    // Each socket now goes down once, whichever of "close"/"error" comes first, and only opened sockets get closed
+    let opened = false;
+    let down = false;
+    ws.addEventListener("open", () => { opened = true; });
 
-    ws.addEventListener("error", async (event) => {
+    const goDown = (error?: Error) => {
+        if (down) return;
+        down = true;
+        if (ws.readyState === WebSocket.OPEN) {
+            try { ws.close(); } catch { /* already closing */ }
+        }
+        if (socket !== ws) return; // stale socket from an earlier attempt
+        if (error || !opened) reportFailure(error ?? new Error("Connection closed before it was established"));
         scheduleReconnect(ws);
-        try { ws.close(); } catch { /* already closed */ }
-        await logs.logError("wordle bridge socket", toError((event as any).error ?? new Error("Unknown socket error")));
-    });
+    };
+
+    ws.addEventListener("close", () => goDown());
+    ws.addEventListener("error", (event) => goDown(toError((event as any).error ?? new Error("Unknown socket error"))));
 }
 
 async function init(_storageReady: void) {
