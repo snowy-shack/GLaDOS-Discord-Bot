@@ -1,6 +1,6 @@
 {
     "name": "glados-discord-bot",
-    "version": "3.14.0",
+    "version": "3.14.1",
     "type": "module",
     "scripts": {
         "changelog:recent": "git log --format=\"- **%ad** — %s\" --date=short ac06faf..HEAD",
@@ -29,7 +29,6 @@
         "dotenv": "^16.4.5",
         "node-cron": "^3.0.3",
         "node-fetch": "^2.7.0",
-        "node-ts": "^8.0.0",
         "openai": "^5.23.2",
         "pg": "^8.11.4",
         "ts-node": "^10.9.2",
@@ -38,5 +37,10 @@
     },
     "imports": {
         "#src/*": "./src/*"
+    },
+    "overrides": {
+        "@mapbox/node-pre-gyp": "^2.0.3",
+        "uuid": "^11.1.1",
+        "tar": "^7.5.24"
     }
 }
