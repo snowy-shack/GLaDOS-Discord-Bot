@@ -11,6 +11,12 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.14.1 - December 10th 2026
+### Fixes
+- Updated axios, discord.js (and its bundled undici/ws), form-data, follow-redirects and lodash to clear the open Dependabot alerts. No behaviour changes
+- canvas's install-time build helper (`@mapbox/node-pre-gyp`) is now on 2.0.3, which drops its old, vulnerable glob/rimraf/minimatch/brace-expansion chain entirely
+- Dropped the unused `node-ts` dependency, which also required Node 22 and would have broken installs on the Pi's Node 20
+
 ## Release 3.14.0 - December 4th 2026
 ### Changes
 - GLaDOS now keeps the score of every Wordle game in order, not just the totals per score
