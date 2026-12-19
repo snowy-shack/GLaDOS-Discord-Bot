@@ -59,6 +59,8 @@ export const globalFields = {
         GamesTracked:    "wordle.games_tracked",
         ServerStreak:    "wordle.server_streak",
         ServerLastPlayed: "wordle.server_last_played",
+        // Global because every user field is a /storage choice, and Discord's maximum of 25 is already reached
+        PlayStatus:      "wordle.play_status",
     },
     Security: {
         AllowedDomains: "security.allowedDomains",

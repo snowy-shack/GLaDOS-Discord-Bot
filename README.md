@@ -11,6 +11,11 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.14.3 - December 20th 2026
+### Fixes
+- GLaDOS no longer forgets the day's Wordle play status messages when it restarts. Games that were still going keep updating their own "is playing" message and turn it into "was playing", instead of leaving it behind and posting a second one
+- Reopening an already finished Wordle with `/wordle play` or a "Play!" button no longer posts a new "is playing" message after a restart
+
 ## Release 3.14.2 - December 19th 2026
 ### Fixes
 - The "View stats" button under a player's Wordle play status now shows **that player's** stats instead of always showing your own. The buttons on the daily reminder and the streak warning are about everyone, so those still show yours
