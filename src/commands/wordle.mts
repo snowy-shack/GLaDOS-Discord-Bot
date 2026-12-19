@@ -17,14 +17,15 @@ import {channels} from "#src/core/phantys_home.mts";
 import wordlePlayStatus from "#src/modules/wordlePlayStatus.mts";
 
 // Discord doesn't support custom button colors - Secondary (gray) is the closest to "dark"
-export function playButtonRow() {
+// statsUserId is whose stats the button shows, for messages about one specific player
+export function playButtonRow(statsUserId?: string) {
     return new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
             .setCustomId("commands.wordle#play")
             .setLabel("Play!")
             .setStyle(ButtonStyle.Secondary),
         new ButtonBuilder()
-            .setCustomId("commands.wordle#stats")
+            .setCustomId(statsUserId ? `commands.wordle#stats:${statsUserId}` : "commands.wordle#stats")
             .setLabel("View stats")
             .setStyle(ButtonStyle.Secondary)
     );
@@ -128,10 +129,19 @@ async function launchActivity(interaction: ChatInputCommandInteraction | ButtonI
 export async function buttonPressed(buttonID: string, interaction: ButtonInteraction) {
     if (buttonID === "play") await launchActivity(interaction);
 
-    if (buttonID === "stats") {
+    // Buttons posted before 3.14.2 carry no target id, those still show the clicker their own stats
+    const [action, targetID] = buttonID.split(":");
+
+    if (action === "stats") {
+        const isSelf = !targetID || targetID === interaction.user.id;
+        const userID = isSelf ? interaction.user.id : targetID;
+        const pronouns = isSelf
+            ? ["You", "Your", "your"] as const
+            : [`<@${targetID}>`, "Their", "their"] as const;
+
         await interaction.reply(
             embedMessage({
-                body: buildStatsBody(interaction.user.id, ["You", "Your", "your"] as const),
+                body: buildStatsBody(userID, pronouns),
                 footer: "wordle stats",
                 title: "Wordle game stats",
                 color: colors.Primary,

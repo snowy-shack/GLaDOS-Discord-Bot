@@ -11,6 +11,10 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.14.2 - December 19th 2026
+### Fixes
+- The "View stats" button under a player's Wordle play status now shows **that player's** stats instead of always showing your own. The buttons on the daily reminder and the streak warning are about everyone, so those still show yours
+
 ## Release 3.14.1 - December 10th 2026
 ### Fixes
 - Updated axios, discord.js (and its bundled undici/ws), form-data, follow-redirects and lodash to clear the open Dependabot alerts. No behaviour changes

@@ -59,7 +59,7 @@ function buildPayload(discordId: string, member: GuildMember | undefined, verb: 
 
     return {
         content: "",
-        components: [playButtonRow()],
+        components: [playButtonRow(discordId)],
         files: image ? [image] : [],
         ...embedMessage<{embeds: EmbedBuilder[]}>({
             body,
