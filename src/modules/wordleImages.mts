@@ -71,3 +71,35 @@ export function fetchPlayerImage(discordId: string, fallback: PlayerAvatarFallba
 
     return fetchImage("/api/player-image", query, name);
 }
+
+export type WordleStats = {
+    solves: Record<number, number>;
+    lastScore: number; // NaN when unknown, 0 for a loss
+    totalGames: number;
+    participation: string;
+    streak: number;
+    average: string;
+    recentAverage?: string;
+    rank?: number;
+};
+
+// The Wordle server only draws these, the stats themselves are kept here
+export function fetchStatsImage(discordId: string, stats: WordleStats, player: PlayerAvatarFallback, name = "wordle-stats.png") {
+    const query = new URLSearchParams({
+        discordId,
+        guildId: player.guildId,
+        solves: [1, 2, 3, 4, 5, 6].map(guesses => stats.solves[guesses] ?? 0).join(","),
+        games: String(stats.totalGames),
+        participation: stats.participation,
+        streak: String(stats.streak),
+    });
+    if (stats.lastScore >= 1) query.set("lastScore", String(stats.lastScore));
+    if (Number(stats.average) > 0) query.set("average", stats.average);
+    if (stats.recentAverage) query.set("recentAverage", stats.recentAverage);
+    if (stats.rank) query.set("rank", String(stats.rank));
+    if (player.displayName) query.set("displayName", player.displayName);
+    if (player.avatarHash) query.set("avatarHash", player.avatarHash);
+    if (player.guildAvatarHash) query.set("guildAvatarHash", player.guildAvatarHash);
+
+    return fetchImage("/api/stats-image", query, name);
+}

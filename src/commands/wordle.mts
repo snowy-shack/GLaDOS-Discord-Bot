@@ -5,15 +5,18 @@ import {
     ButtonStyle,
     ChatInputCommandInteraction,
     InteractionResponseType,
+    InteractionEditReplyOptions,
     MessageFlags,
     Routes,
     SlashCommandBuilder
 } from "discord.js";
-import {getUserField, removeUserField, setUserField, userFields} from "#src/modules/localStorage.mts";
+import {getFieldForAllUsers, getUserField, removeUserField, setUserField, userFields} from "#src/modules/localStorage.mts";
 import {embedMessage} from "#src/formatting/styledEmbed.mts";
 import colors from "#src/consts/colors.mts";
 import {daysSince, discordTimeOfDay} from "#src/core/util.mts";
-import {channels} from "#src/core/phantys_home.mts";
+import {channels, guildID} from "#src/core/phantys_home.mts";
+import {getGuild} from "#src/core/discord.mts";
+import {fetchStatsImage} from "#src/modules/wordleImages.mts";
 import wordlePlayStatus from "#src/modules/wordlePlayStatus.mts";
 
 // Discord doesn't support custom button colors - Secondary (gray) is the closest to "dark"
@@ -104,12 +107,59 @@ export function getWordleStats(userID: string) {
     return {solves, streak, lastScore, firstPlayed, totalGames, average, participation, recentAverage, recentCount: recentSolves.length};
 }
 
-function buildStatsBody(userID: string, pronouns: readonly [unknown, string, string]) {
+const RANK_MIN_GAMES = 30; // Without a minimum, a single lucky game would be unbeatable
+
+// Place by all-time average (lower is better) among current members with enough games. Equal averages share a place,
+// undefined for anyone who isn't ranked
+export function getServerRank(userID: string): number | undefined {
+    const members = getGuild().members.cache;
+    const averages = new Map<string, number>();
+
+    for (const {user} of getFieldForAllUsers(userFields.Wordle.LastPlayed)) {
+        if (!members.has(user)) continue;
+        const {totalGames, average} = getWordleStats(user);
+        if (totalGames >= RANK_MIN_GAMES && Number(average) > 0) averages.set(user, Number(average));
+    }
+
+    const own = averages.get(userID);
+    if (own === undefined) return undefined;
+    return 1 + [...averages.values()].filter(average => average < own).length;
+}
+
+const STATS_IMAGE_NAME = "wordle-stats.png";
+
+// The stats as an image, or as text when the Wordle server can't render one
+async function buildStatsMessage(userID: string, pronouns: readonly [unknown, string, string]): Promise<InteractionEditReplyOptions> {
+    const stats = getWordleStats(userID);
+    const rank = getServerRank(userID);
+    const member = getGuild().members.cache.get(userID);
+
+    const image = await fetchStatsImage(userID, {...stats, rank}, {
+        guildId: guildID,
+        displayName: member?.displayName,
+        avatarHash: member?.user.avatar,
+        guildAvatarHash: member?.avatar,
+    }, STATS_IMAGE_NAME);
+
+    return {
+        files: image ? [image] : [],
+        ...embedMessage<InteractionEditReplyOptions>({
+            body: image ? "-# This information may not be entirely accurate." : buildStatsBody(userID, pronouns, rank),
+            footer: "wordle stats",
+            title: "Wordle game stats",
+            color: colors.Primary,
+            image: image ? `attachment://${STATS_IMAGE_NAME}` : null,
+        }),
+    };
+}
+
+function buildStatsBody(userID: string, pronouns: readonly [unknown, string, string], rank?: number) {
     const {solves, streak, lastScore, totalGames, average, participation, recentAverage, recentCount} = getWordleStats(userID);
 
     return `${pronouns[0]} played **${totalGames} games** (**${participation}% participation**), with a streak of **${streak} days**.`
         + `\n### ${pronouns[1]} average score is **${average}**.`
         + (recentAverage ? `\n${recentCount === 1 ? `${pronouns[1]} last solve` : `${pronouns[1]} last ${recentCount} solves`} average **${recentAverage}**.` : "")
+        + (rank ? `\n${pronouns[1]} server rank is **#${rank}**.` : "")
         + `\nBelow is ${pronouns[2]} solve graph.`
         + '\n' + renderBarGraph(solves, lastScore)
         + `\n-# This information may not be entirely accurate.`;
@@ -139,15 +189,8 @@ export async function buttonPressed(buttonID: string, interaction: ButtonInterac
             ? ["You", "Your", "your"] as const
             : [`<@${targetID}>`, "Their", "their"] as const;
 
-        await interaction.reply(
-            embedMessage({
-                body: buildStatsBody(userID, pronouns),
-                footer: "wordle stats",
-                title: "Wordle game stats",
-                color: colors.Primary,
-                ephemeral: true,
-            })
-        );
+        await interaction.deferReply({flags: MessageFlags.Ephemeral}); // Rendering can take longer than the 3s Discord allows
+        await interaction.editReply(await buildStatsMessage(userID, pronouns));
     }
 }
 
@@ -171,15 +214,8 @@ export async function react(interaction: ChatInputCommandInteraction) {
             const userID = user?.id ?? interaction.user.id;
             const pronouns = user ? [user, "Their", "their"] as const : ["You", "Your", "your"] as const;
 
-            await interaction.reply(
-                embedMessage({
-                    body: buildStatsBody(userID, pronouns),
-                    footer: "wordle stats",
-                    title: "Wordle game stats",
-                    color: colors.Primary,
-                    ephemeral: false,
-                })
-            );
+            await interaction.deferReply();
+            await interaction.editReply(await buildStatsMessage(userID, pronouns));
         } break;
 
         case "reminder": {

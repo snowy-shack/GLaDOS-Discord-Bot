@@ -11,6 +11,12 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.15.0 - December 20th 2026
+### Changes
+- `/wordle stats` and the "View stats" buttons now show the stats as an image in the style of the Wordle game. If the image can't be made, the stats are sent as text like before
+- New server rank in the Wordle stats: your place by all-time average among everyone in the server with at least 30 games. Below 30 games no rank is shown
+- The average of your last 30 solves is called "30 day average" in the image
+
 ## Release 3.14.3 - December 20th 2026
 ### Fixes
 - GLaDOS no longer forgets the day's Wordle play status messages when it restarts. Games that were still going keep updating their own "is playing" message and turn it into "was playing", instead of leaving it behind and posting a second one
