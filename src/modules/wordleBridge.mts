@@ -95,6 +95,8 @@ async function recordGameFinished(discordId: string, guesses: number, finished: 
     // A win continues the streak if played within the last 2 days, else restarts it at 1. A loss breaks it to 0.
     const streak = finished ? (daysSince(lastPlayed) <= 2 ? previousStreak + 1 : 1) : 0;
     await setUserField(discordId, userFields.Wordle.Streak, streak);
+    await setUserField(discordId, userFields.Wordle.LongestStreak,
+        Math.max(Number(data[userFields.Wordle.LongestStreak] ?? 0), Number(previousStreak), streak));
     await setUserField(discordId, userFields.Wordle.LastPlayed, dateToString(new Date()));
 
     void wordleReminder.handleSolved(discordId);

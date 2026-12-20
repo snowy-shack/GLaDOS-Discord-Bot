@@ -78,9 +78,11 @@ export type WordleStats = {
     totalGames: number;
     participation: string;
     streak: number;
+    longestStreak: number;
     average: string;
     recentAverage?: string;
     rank?: number;
+    rankMinGames: number;
 };
 
 // The Wordle server only draws these, the stats themselves are kept here
@@ -92,6 +94,8 @@ export function fetchStatsImage(discordId: string, stats: WordleStats, player: P
         games: String(stats.totalGames),
         participation: stats.participation,
         streak: String(stats.streak),
+        longestStreak: String(stats.longestStreak),
+        rankMinGames: String(stats.rankMinGames),
     });
     if (stats.lastScore >= 1) query.set("lastScore", String(stats.lastScore));
     if (Number(stats.average) > 0) query.set("average", stats.average);

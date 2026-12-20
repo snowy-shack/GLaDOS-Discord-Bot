@@ -83,6 +83,7 @@ export function getWordleStats(userID: string) {
     };
 
     const streak = getUserField(userID, userFields.Wordle.Streak) ?? 0;
+    const longestStreak = Math.max(Number(getUserField(userID, userFields.Wordle.LongestStreak) ?? 0), Number(streak));
     const lastScore = getUserField(userID, userFields.Wordle.LastScore) ?? NaN;
     const firstPlayed = getUserField(userID, userFields.Wordle.FirstPlayed);
 
@@ -104,10 +105,10 @@ export function getWordleStats(userID: string) {
         ? (recentSolves.reduce((acc, score) => acc + score, 0) / recentSolves.length).toFixed(2)
         : undefined;
 
-    return {solves, streak, lastScore, firstPlayed, totalGames, average, participation, recentAverage, recentCount: recentSolves.length};
+    return {solves, streak, longestStreak, lastScore, firstPlayed, totalGames, average, participation, recentAverage, recentCount: recentSolves.length};
 }
 
-const RANK_MIN_GAMES = 30; // Without a minimum, a single lucky game would be unbeatable
+const RANK_MIN_GAMES = 15; // Without a minimum, a single lucky game would be unbeatable
 
 // Place by all-time average (lower is better) among current members with enough games. Equal averages share a place,
 // undefined for anyone who isn't ranked
@@ -134,7 +135,7 @@ async function buildStatsMessage(userID: string, pronouns: readonly [unknown, st
     const rank = getServerRank(userID);
     const member = getGuild().members.cache.get(userID);
 
-    const image = await fetchStatsImage(userID, {...stats, rank}, {
+    const image = await fetchStatsImage(userID, {...stats, rank, rankMinGames: RANK_MIN_GAMES}, {
         guildId: guildID,
         displayName: member?.displayName,
         avatarHash: member?.user.avatar,
@@ -154,12 +155,12 @@ async function buildStatsMessage(userID: string, pronouns: readonly [unknown, st
 }
 
 function buildStatsBody(userID: string, pronouns: readonly [unknown, string, string], rank?: number) {
-    const {solves, streak, lastScore, totalGames, average, participation, recentAverage, recentCount} = getWordleStats(userID);
+    const {solves, streak, longestStreak, lastScore, totalGames, average, participation, recentAverage, recentCount} = getWordleStats(userID);
 
-    return `${pronouns[0]} played **${totalGames} games** (**${participation}% participation**), with a streak of **${streak} days**.`
+    return `${pronouns[0]} played **${totalGames} games** (**${participation}% participation**), with a streak of **${streak} days** (longest: **${longestStreak} days**).`
         + `\n### ${pronouns[1]} average score is **${average}**.`
         + (recentAverage ? `\n${recentCount === 1 ? `${pronouns[1]} last solve` : `${pronouns[1]} last ${recentCount} solves`} average **${recentAverage}**.` : "")
-        + (rank ? `\n${pronouns[1]} server rank is **#${rank}**.` : "")
+        + (rank ? `\n${pronouns[1]} server rank is **#${rank}**.` : totalGames < RANK_MIN_GAMES ? `\n${RANK_MIN_GAMES} games minimum to get ranking.` : "")
         + `\nBelow is ${pronouns[2]} solve graph.`
         + '\n' + renderBarGraph(solves, lastScore)
         + `\n-# This information may not be entirely accurate.`;

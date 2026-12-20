@@ -11,6 +11,12 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.16.0 - December 20th 2026
+### Changes
+- GLaDOS now keeps everyone's longest Wordle streak, shown in `/wordle stats`. Earlier streaks were filled in from the storage backups, which go back to April 17th 2026
+- The server rank now needs 15 games instead of 30. Below that, the stats say so instead of leaving the rank out
+- The stats image shows the total and 30 day averages side by side, and a flame next to the current streak
+
 ## Release 3.15.0 - December 20th 2026
 ### Changes
 - `/wordle stats` and the "View stats" buttons now show the stats as an image in the style of the Wordle game. If the image can't be made, the stats are sent as text like before

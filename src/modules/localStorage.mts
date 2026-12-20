@@ -39,6 +39,7 @@ export const userFields = {
     MinecraftUUID:    "minecraft.uuid",
     Wordle: {
         Streak:       "wordle.streak",
+        LongestStreak: "wordle.longest_streak",
         LastPlayed:   "wordle.last_played",
         FirstPlayed:  "wordle.first_played",
         LastScore:    "wordle.last_score",
@@ -213,7 +214,8 @@ async function save(type: storage_type, userID?: string) {
     return saveQueue;
 }
 
-export const all_fields = getFieldList(userFields);
+// Choices for /storage. Discord allows at most 25, so LongestStreak (kept up to date automatically) is left out
+export const all_fields = getFieldList(userFields).filter(field => field.value !== userFields.Wordle.LongestStreak);
 
 function getFieldList(obj: { [key: string]: string | {} }): { name: string, value: string }[] {
     let list: { name: string, value: string }[] = [];
