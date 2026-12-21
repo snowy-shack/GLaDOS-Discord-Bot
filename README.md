@@ -11,6 +11,10 @@ npm run debug # Uses beta.env
 
 # Changelog
 
+## Release 3.16.1 - December 21st 2026
+### Fixes
+- Messages from the Wordle server are now checked (player id, guess count, size) before they're used
+
 ## Release 3.16.0 - December 20th 2026
 ### Changes
 - GLaDOS now keeps everyone's longest Wordle streak, shown in `/wordle stats`. Earlier streaks were filled in from the storage backups, which go back to April 17th 2026

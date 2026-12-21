@@ -19,6 +19,7 @@ type Envelope = { id: string, type: string, payload: any };
 
 const RECONNECT_DELAY_MS = 3000;
 const MAX_RECONNECT_DELAY_MS = 60000;
+const MAX_MESSAGE_LENGTH = 10_000;
 let socket: WebSocket | undefined;
 
 function send(envelope: Envelope) {
@@ -26,12 +27,32 @@ function send(envelope: Envelope) {
     socket.send(JSON.stringify(envelope));
 }
 
+// Everything from the Wordle server is checked before use: the player id ends up in a storage file name
+const isDiscordId = (id: unknown): id is string => typeof id === "string" && /^\d{17,20}$/.test(id);
+const isGuessCount = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 6;
+
 async function handleMessage(raw: string) {
+    if (raw.length > MAX_MESSAGE_LENGTH) {
+        await logs.logWarning("Ignored an oversized wordle bridge message.");
+        return;
+    }
+
     let envelope: Envelope;
     try {
         envelope = JSON.parse(raw);
     } catch (error) {
         await logs.logError("parsing wordle bridge message", toError(error));
+        return;
+    }
+
+    const payload = envelope?.payload;
+    const invalid = !isDiscordId(payload?.discordId)
+        || (envelope.type === "game_finished"
+            && (typeof payload.finished !== "boolean" || !isGuessCount(payload.guesses)));
+    if (invalid) {
+        await logs.logWarning("Ignored an invalid wordle bridge message.");
+        // Still acknowledged, or the server would resend it forever and hold up every result behind it
+        if (envelope?.type === "game_finished") send({id: envelope.id, type: "ack", payload: {}});
         return;
     }
 
